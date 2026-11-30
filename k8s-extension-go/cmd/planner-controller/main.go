@@ -307,7 +307,7 @@ func callPlannerEngine(plannerURL string, input system.PlanningInput, current sy
 		"planningInput":            input,
 		"currentAllocation":        current,
 		"runtimeProfileCorrection": runtimeProfileCorrection,
-		"scenarioPath":             firstNonEmpty(input.ScenarioPath, "mock/scenarios/stage0.yaml"),
+		"scenarioPath":             firstNonEmpty(input.ScenarioPath, env("PLANNER_SCENARIO_PATH", "/etc/migrant/scenario.yaml")),
 	}
 	raw, _ := json.Marshal(body)
 	resp, err := http.Post(strings.TrimRight(plannerURL, "/")+"/plan", "application/json", bytes.NewReader(raw))

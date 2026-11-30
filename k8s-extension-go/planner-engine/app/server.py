@@ -14,8 +14,7 @@ for path in (ROOT,):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from planning.jormungandr_adapter import plan_jormungandr_as_migplan_status  # noqa: E402
-from planning.k8s_adapter import build_feasible_option_dataframe, plan_scenario_as_migplan_status  # noqa: E402
+from planning.k8s_adapter import plan_scenario_as_migplan_status  # noqa: E402
 from scenario_loader import load_planning_scenario  # noqa: E402
 from models import PlanningScenario, ScenarioWorkloadDemand  # noqa: E402
 from migrant_core.state import ClusterState, GPUState, MigInstance  # noqa: E402
@@ -65,7 +64,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def plan(payload: dict[str, Any]) -> dict[str, Any]:
     planning_input = dict(payload.get("planningInput", {}))
-    scenario_path = Path(payload.get("scenarioPath") or "mock/scenarios/stage0.yaml")
+    scenario_path = Path(payload.get("scenarioPath") or os.environ.get("PLANNER_SCENARIO_PATH", "/etc/migrant/scenario.yaml"))
     if not scenario_path.is_absolute():
         scenario_path = ROOT / scenario_path
     scenario = apply_planning_input(load_planning_scenario(scenario_path), planning_input)
@@ -74,25 +73,14 @@ def plan(payload: dict[str, Any]) -> dict[str, Any]:
     runtime_profile_correction = {}
     if str(os.environ.get("ENABLE_RUNTIME_PROFILE_CORRECTION", "")).lower() == "true":
         runtime_profile_correction = dict(payload.get("runtimeProfileCorrection") or {})
-    if planner == "jormungandr":
-        feasible_option_df = build_feasible_option_dataframe(
-            scenario,
-            runtime_profile_correction=runtime_profile_correction,
-        )
-        planned = plan_jormungandr_as_migplan_status(
-            scenario=scenario,
-            source_state=current,
-            feasible_option_df=feasible_option_df,
-        )
-    else:
-        planned = plan_scenario_as_migplan_status(
-            scenario=scenario,
-            source_state_override=current,
-            runtime_profile_correction=runtime_profile_correction,
-            max_iters=int(payload.get("maxIters") or 20),
-            milp_time_limit_s=payload.get("milpTimeLimitSeconds"),
-            verbose=bool(payload.get("verbose", False)),
-        )
+    planned = plan_scenario_as_migplan_status(
+        scenario=scenario,
+        source_state_override=current,
+        runtime_profile_correction=runtime_profile_correction,
+        max_iters=int(payload.get("maxIters") or 20),
+        milp_time_limit_s=payload.get("milpTimeLimitSeconds"),
+        verbose=bool(payload.get("verbose", False)),
+    )
     status = dict(planned["status"])
     target_state = dict(status.get("targetState", {}))
     actions = list(status.get("actions", []))
@@ -102,16 +90,8 @@ def plan(payload: dict[str, Any]) -> dict[str, Any]:
     action_dag = transition.get("phasedActionPlan") or transition.get("phasedActionPlanSummary") or {}
     desired_runtimes = desired_runtimes_from_target_state(target_state, planning_trace)
     execution_runtimes = desired_runtimes_from_actions(actions, target_state)
-    planner_label = (
-        "jormungandr-exchange-and-compact-common-executor"
-        if planner == "jormungandr"
-        else "original-gurobi-milp-exact-stage2-effect-aware-dag"
-    )
-    objective = (
-        "Jormungandr utility-first target allocation and exchange-and-compact transition, lowered to the common executor DAG"
-        if planner == "jormungandr"
-        else "Gurobi MILP target allocation followed by exact global Stage 2 materialization"
-    )
+    planner_label = "original-gurobi-milp-exact-stage2-effect-aware-dag"
+    objective = "Gurobi MILP target allocation followed by exact global Stage 2 materialization"
     return {
         "targetAllocationPlan": {
             "planner": planner_label,
@@ -152,8 +132,6 @@ def normalize_planner_name(planning_input: dict[str, Any]) -> str:
         or "ours"
     )
     value = str(raw).strip().lower().replace("_", "-")
-    if value in {"jorm", "jormungandr", "jormungandr-baseline"}:
-        return "jormungandr"
     if value in {"ours", "migrant", "migrant-ours", "default"}:
         return "ours"
     raise ValueError(f"unsupported planner selector: {raw}")

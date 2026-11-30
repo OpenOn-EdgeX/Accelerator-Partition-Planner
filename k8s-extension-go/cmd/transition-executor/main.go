@@ -3842,7 +3842,7 @@ func runtimeImage(rt system.ModelRuntimeSpec) string {
 	if isVisionRuntime(rt) {
 		return env("VISION_MODEL_RUNTIME_IMAGE", env("MODEL_RUNTIME_IMAGE", "localhost:10690/migrant-model-runtime:torchvision"))
 	}
-	return env("MODEL_RUNTIME_IMAGE", "localhost:10690/migrant-model-runtime:go")
+	return env("MODEL_RUNTIME_IMAGE", "localhost:10690/migrant-model-runtime:torchvision")
 }
 
 func llmModelID(rt system.ModelRuntimeSpec) string {
@@ -3863,7 +3863,7 @@ func runtimeMode(rt system.ModelRuntimeSpec) string {
 	if isVisionRuntime(rt) {
 		return env("VISION_RUNTIME_MODE", "torchvision")
 	}
-	return env("MODEL_RUNTIME_MODE", "synthetic")
+	return env("MODEL_RUNTIME_MODE", "torchvision")
 }
 
 func isLLMRuntime(rt system.ModelRuntimeSpec) bool {

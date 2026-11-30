@@ -160,7 +160,7 @@ spec:
             - name: ROUTER_URL
               value: http://runtime-router:8080
             - name: MODEL_RUNTIME_IMAGE
-              value: localhost:10690/migrant-model-runtime:go
+              value: localhost:10690/migrant-model-runtime:torchvision
             - name: RUNTIME_TERMINATION_GRACE_SECONDS
               value: "2"
             - name: VISION_MODEL_RUNTIME_IMAGE

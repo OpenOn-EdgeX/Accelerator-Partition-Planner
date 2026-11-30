@@ -23,6 +23,10 @@ spec:
         - name: planner-engine
           image: localhost:10690/migrant-planner-engine:go
           imagePullPolicy: Always
+          volumeMounts:
+            - name: planner-config
+              mountPath: /etc/migrant
+              readOnly: true
           ports:
             - containerPort: 8080
           readinessProbe:
@@ -31,6 +35,10 @@ spec:
               port: 8080
             periodSeconds: 1
             failureThreshold: 3
+      volumes:
+        - name: planner-config
+          configMap:
+            name: migrant-planner-config
 ---
 apiVersion: v1
 kind: Service
